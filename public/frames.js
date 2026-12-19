@@ -1,19 +1,21 @@
-// Standbilder aus dem Video holen und bewerten.
+// Video öffnen, Standbilder holen und bewerten.
 // 1. Versuch: direkt im Browser (Video bleibt auf dem Rechner).
-// 2. Versuch: auf dem eigenen Server per ffmpeg (z. B. iPhone-HEVC in Chrome),
-//    das Video wird dort sofort danach gelöscht.
+// 2. Versuch: der eigene Server wandelt das Video in ein leichtes MP4 um
+//    (z. B. iPhone-HEVC in Chrome) und löscht es danach.
+// Das geöffnete Video bleibt erhalten, damit man später Bild für Bild springen kann.
 
 import { FaceLandmarker, FilesetResolver } from './vendor/mediapipe/vision_bundle.mjs';
-import { W, H } from './brand.js';
 
 const MAX_FRAMES = 60;
+const MAX_W = 1080;
+const MAX_H = 1920;
 
 // Schwellen für die Gesichtsbewertung (MediaPipe-Blendshapes, 0..1)
 export const BLINK_MAX = 0.4; // darüber gilt ein Auge als geschlossen
 export const JAW_MAX = 0.10; // darüber gilt der Mund als offen
 
 function fitSize(w, h) {
-  const s = Math.min(1, W / w, H / h);
+  const s = Math.min(1, MAX_W / w, MAX_H / h);
   return [Math.round(w * s), Math.round(h * s)];
 }
 
@@ -48,58 +50,66 @@ function looksBlank(canvas) {
   return max - min < 12;
 }
 
-async function extractInBrowser(file, onProgress) {
+async function loadVideo(url) {
   const video = document.createElement('video');
   video.muted = true;
   video.playsInline = true;
   video.preload = 'auto';
-  const url = URL.createObjectURL(file);
   video.src = url;
-  try {
-    await once(video, 'loadeddata', 15000);
-    if (!video.videoWidth || !isFinite(video.duration) || !video.duration) throw new Error('not decodable');
-    const duration = video.duration;
-    const count = Math.max(1, Math.min(MAX_FRAMES, Math.floor(duration)));
-    const step = duration / count;
-    const [cw, ch] = fitSize(video.videoWidth, video.videoHeight);
-    const canvas = document.createElement('canvas');
-    canvas.width = cw;
-    canvas.height = ch;
-    const ctx = canvas.getContext('2d');
-    const frames = [];
-    for (let i = 0; i < count; i++) {
-      const time = step * (i + 0.5);
-      video.currentTime = time;
-      await once(video, 'seeked', 15000);
-      ctx.drawImage(video, 0, 0, cw, ch);
-      if (i === 0 && looksBlank(canvas)) throw new Error('blank frames');
-      frames.push({ time, dataUrl: canvas.toDataURL('image/jpeg', 0.9) });
-      onProgress((i + 1) / count, `Standbild ${i + 1} von ${count} geholt`);
-    }
-    return { frames, via: 'browser' };
-  } finally {
-    URL.revokeObjectURL(url);
-    video.removeAttribute('src');
-    video.load();
-  }
+  await once(video, 'loadeddata', 20000);
+  if (!video.videoWidth || !isFinite(video.duration) || !video.duration) throw new Error('not decodable');
+  return video;
 }
 
-function extractOnServer(file, onProgress) {
+// Bildrate messen: kurz abspielen und den Abstand der gezeigten Bilder ansehen
+async function detectFps(video) {
+  if (!video.requestVideoFrameCallback) return 30;
+  const times = [];
+  await new Promise((resolve) => {
+    const stop = setTimeout(resolve, 1500);
+    const cb = (_now, meta) => {
+      times.push(meta.mediaTime);
+      if (times.length >= 12) {
+        clearTimeout(stop);
+        resolve();
+      } else video.requestVideoFrameCallback(cb);
+    };
+    video.requestVideoFrameCallback(cb);
+    video.play().catch(() => resolve());
+  });
+  video.pause();
+  const diffs = [];
+  for (let i = 1; i < times.length; i++) {
+    const d = times[i] - times[i - 1];
+    if (d > 0.004) diffs.push(d);
+  }
+  if (!diffs.length) return 30;
+  const min = Math.min(...diffs);
+  const fps = Math.round(1 / min);
+  return fps >= 10 && fps <= 120 ? fps : 30;
+}
+
+function uploadForProxy(file, onProgress) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/frames');
-    xhr.responseType = 'json';
+    xhr.open('POST', '/api/proxy');
+    xhr.responseType = 'blob';
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) {
         const p = e.loaded / e.total;
-        onProgress(p * 0.8, p < 1 ? `Video wird übertragen … ${Math.round(p * 100)} %` : 'Server holt die Standbilder …');
+        onProgress(p * 0.5, p < 1 ? `Video wird übertragen … ${Math.round(p * 100)} %` : 'Server wandelt das Video um …');
       }
     };
-    xhr.onload = () => {
-      if (xhr.status === 200 && xhr.response && xhr.response.frames) {
-        resolve({ frames: xhr.response.frames, via: 'server' });
+    xhr.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(0.5 + (e.loaded / e.total) * 0.5, 'Umgewandeltes Video wird geladen …');
+    };
+    xhr.onload = async () => {
+      if (xhr.status === 200) {
+        resolve({ blob: xhr.response, fps: parseFloat(xhr.getResponseHeader('X-Video-Fps')) || 30 });
       } else {
-        reject(new Error((xhr.response && xhr.response.error) || `Serverfehler ${xhr.status}`));
+        let msg = `Serverfehler ${xhr.status}`;
+        try { msg = JSON.parse(await xhr.response.text()).error || msg; } catch {}
+        reject(new Error(msg));
       }
     };
     xhr.onerror = () => reject(new Error('Keine Verbindung zum Server.'));
@@ -109,14 +119,73 @@ function extractOnServer(file, onProgress) {
   });
 }
 
-export async function extractFrames(file, onProgress) {
+// Öffnet das Video und liefert eine „Sitzung“ zum Bilderholen
+export async function openVideo(file, onProgress) {
+  const url = URL.createObjectURL(file);
   try {
-    return await extractInBrowser(file, onProgress);
+    const video = await loadVideo(url);
+    const fps = await detectFps(video);
+    const session = makeSession(video, fps, 'browser', url);
+    const test = await session.grab(Math.min(0.1, video.duration / 2));
+    if (!test) throw new Error('blank frames');
+    return session;
   } catch (err) {
+    URL.revokeObjectURL(url);
     console.info('Browser kann das Video nicht direkt lesen, nutze Server:', err.message);
-    onProgress(0, 'Dieser Browser kann das Videoformat nicht lesen – der Server hilft aus …');
-    return extractOnServer(file, onProgress);
+    onProgress(0, 'Dieser Browser kann das Videoformat nicht lesen – der Server wandelt es um …');
+    const { blob, fps } = await uploadForProxy(file, onProgress);
+    const purl = URL.createObjectURL(blob);
+    const video = await loadVideo(purl);
+    return makeSession(video, fps, 'server', purl);
   }
+}
+
+function makeSession(video, fps, via, url) {
+  const [cw, ch] = fitSize(video.videoWidth, video.videoHeight);
+  const canvas = document.createElement('canvas');
+  canvas.width = cw;
+  canvas.height = ch;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  let queue = Promise.resolve();
+
+  // Bild an Zeitpunkt t als JPEG holen; Aufrufe laufen nacheinander
+  function grab(t) {
+    const run = async () => {
+      const time = Math.max(0, Math.min(video.duration - 0.001, t));
+      if (Math.abs(video.currentTime - time) > 1e-4) {
+        video.currentTime = time;
+        await once(video, 'seeked', 15000);
+      }
+      ctx.drawImage(video, 0, 0, cw, ch);
+      if (looksBlank(canvas)) return null;
+      return canvas.toDataURL('image/jpeg', 0.92);
+    };
+    queue = queue.then(run, run);
+    return queue;
+  }
+
+  return {
+    video, fps, via, url, grab,
+    duration: video.duration,
+    frameCount: Math.floor(video.duration * fps),
+    // Zeit in der Mitte von Bild n (vermeidet Rundungsfehler beim Springen)
+    timeOfFrame: (n) => (n + 0.5) / fps,
+    frameOfTime: (t) => Math.max(0, Math.floor(t * fps)),
+  };
+}
+
+export async function extractFrames(session, onProgress) {
+  const count = Math.max(1, Math.min(MAX_FRAMES, Math.floor(session.duration)));
+  const step = session.duration / count;
+  const frames = [];
+  for (let i = 0; i < count; i++) {
+    const frame = session.frameOfTime(step * (i + 0.5));
+    const time = session.timeOfFrame(frame);
+    const dataUrl = await session.grab(time);
+    if (dataUrl) frames.push({ time, frame, dataUrl });
+    onProgress((i + 1) / count, `Standbild ${i + 1} von ${count} geholt`);
+  }
+  return frames;
 }
 
 // ---------- Bewertung ----------
@@ -133,7 +202,10 @@ function getLandmarker() {
         outputFaceBlendshapes: true,
         minFaceDetectionConfidence: 0.4,
       });
-    })();
+    })().catch((err) => {
+      console.warn('Gesichtserkennung nicht verfügbar:', err);
+      return null;
+    });
   }
   return landmarkerPromise;
 }
@@ -185,56 +257,62 @@ function blend(categories, name) {
   return c ? c.score : 0;
 }
 
-export async function scoreFrames(frames, onProgress) {
-  let landmarker = null;
-  try {
-    landmarker = await getLandmarker();
-  } catch (err) {
-    console.warn('Gesichtserkennung nicht verfügbar:', err);
+// Einzelbild auswerten: Schärfe, Helligkeit, Gesicht (Augen, Mund, Position)
+export async function analyzeImage(img) {
+  const out = sharpnessAndBrightness(img);
+  out.face = false;
+  const landmarker = await getLandmarker();
+  if (landmarker) {
+    const res = landmarker.detect(img);
+    if (res.faceBlendshapes && res.faceBlendshapes.length) {
+      const cats = res.faceBlendshapes[0].categories;
+      out.face = true;
+      out.blink = Math.max(blend(cats, 'eyeBlinkLeft'), blend(cats, 'eyeBlinkRight'));
+      out.jaw = blend(cats, 'jawOpen');
+      const pts = res.faceLandmarks[0];
+      const xs = pts.map((p) => p.x);
+      const ys = pts.map((p) => p.y);
+      const x0 = Math.min(...xs);
+      const y0 = Math.min(...ys);
+      // Box im Bild, normiert 0..1 (inkl. etwas Stirn)
+      const h = Math.max(...ys) - y0;
+      out.faceBox = { x: x0, y: Math.max(0, y0 - h * 0.15), w: Math.max(...xs) - x0, h: h * 1.15 };
+    }
   }
+  return out;
+}
 
+// Ampel für ein Bild, relativ zur schärfsten Aufnahme im Video
+export function judge(f, maxSharp, anyFace) {
+  f.sharpN = Math.min(1, f.sharp / Math.max(maxSharp, 1e-6));
+  f.sharpOk = f.sharpN >= 0.35;
+  f.brightOk = f.bright >= 55 && f.bright <= 210;
+  const brightScore = f.brightOk ? 1 : 0.3;
+  if (f.face) {
+    f.eyesOk = f.blink < BLINK_MAX;
+    f.mouthOk = f.jaw < JAW_MAX;
+  }
+  if (anyFace) {
+    const eyes = f.face ? 1 - f.blink : 0;
+    const mouth = f.face ? Math.max(0, 1 - f.jaw / (JAW_MAX * 2)) : 0;
+    f.score = 0.3 * f.sharpN + 0.1 * brightScore + 0.3 * eyes + 0.3 * mouth;
+    f.ok = f.sharpOk && f.brightOk && f.face && f.eyesOk && f.mouthOk;
+  } else {
+    f.score = 0.8 * f.sharpN + 0.2 * brightScore;
+    f.ok = f.sharpOk && f.brightOk;
+  }
+  return f;
+}
+
+export async function scoreFrames(frames, onProgress) {
   for (let i = 0; i < frames.length; i++) {
     const f = frames[i];
-    const img = await loadImage(f.dataUrl);
-    const { sharp, bright } = sharpnessAndBrightness(img);
-    f.sharp = sharp;
-    f.bright = bright;
-    f.face = false;
-    if (landmarker) {
-      const res = landmarker.detect(img);
-      if (res.faceBlendshapes && res.faceBlendshapes.length) {
-        const cats = res.faceBlendshapes[0].categories;
-        f.face = true;
-        f.blink = Math.max(blend(cats, 'eyeBlinkLeft'), blend(cats, 'eyeBlinkRight'));
-        f.jaw = blend(cats, 'jawOpen');
-      }
-    }
+    Object.assign(f, await analyzeImage(await loadImage(f.dataUrl)));
     onProgress((i + 1) / frames.length, `Bild ${i + 1} von ${frames.length} bewertet`);
   }
-
   const maxSharp = Math.max(...frames.map((f) => f.sharp), 1e-6);
   const anyFace = frames.some((f) => f.face);
-  for (const f of frames) {
-    f.sharpN = f.sharp / maxSharp;
-    f.sharpOk = f.sharpN >= 0.35;
-    f.brightOk = f.bright >= 55 && f.bright <= 210;
-    const brightScore = f.brightOk ? 1 : 0.3;
-    if (f.face) {
-      f.eyesOk = f.blink < BLINK_MAX;
-      f.mouthOk = f.jaw < JAW_MAX;
-    }
-    let score;
-    if (anyFace) {
-      const eyes = f.face ? 1 - f.blink : 0;
-      const mouth = f.face ? Math.max(0, 1 - f.jaw / (JAW_MAX * 2)) : 0;
-      score = 0.3 * f.sharpN + 0.1 * brightScore + 0.3 * eyes + 0.3 * mouth;
-      f.ok = f.sharpOk && f.brightOk && f.face && f.eyesOk && f.mouthOk;
-    } else {
-      score = 0.8 * f.sharpN + 0.2 * brightScore;
-      f.ok = f.sharpOk && f.brightOk;
-    }
-    f.score = score;
-  }
+  frames.forEach((f) => judge(f, maxSharp, anyFace));
   const ranked = [...frames].sort((a, b) => (b.ok - a.ok) || (b.score - a.score));
-  return { ranked, anyFace };
+  return { ranked, anyFace, maxSharp };
 }

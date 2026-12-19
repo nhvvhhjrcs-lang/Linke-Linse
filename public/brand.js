@@ -1,8 +1,14 @@
 // Corporate Design „Lissi“ für Die Linke (lissi.die-linke.de)
-// Farben, Schriften und Layout-Konstanten an einer Stelle.
+// Farben, Schriften, Formate, Logos und Layout-Konstanten an einer Stelle.
 
 export const W = 1080;
-export const H = 1920;
+
+// Formate: Story 9:16 und Feed 4:5. Bei der Story überdeckt Instagram
+// oben die Profilzeile und unten das Antwortfeld.
+export const FORMATS = {
+  story: { id: 'story', label: 'Story 9:16', W, H: 1920, safeTop: 250, safeBottom: 1920 - 280 },
+  feed: { id: 'feed', label: 'Feed 4:5', W, H: 1350, safeTop: 60, safeBottom: 1350 - 60 },
+};
 
 // Farbwelt: Primärfarben + vier Farbpaare (heller/dunkler Ton)
 export const COLORS = [
@@ -18,6 +24,7 @@ export const COLORS = [
   { name: 'Hellblau', hex: '#D4D4FF' },
 ];
 export const PALETTE_HEX = new Set(COLORS.map((c) => c.hex));
+export const colorName = (hex) => (COLORS.find((c) => c.hex === hex) || { name: hex }).name;
 
 export const PAIRS = [
   { name: 'Rot & Dunkelrot', a: '#FF0000', b: '#6F003C' },
@@ -45,15 +52,33 @@ export async function loadFonts() {
   await Promise.all(Object.keys(FONTS).map((k) => document.fonts.load(fontString(k, 40), 'ÄÖÜäöüß Ag')));
 }
 
+// Logos: Standard-Version (weiße Schrift auf roter Flagge) wann immer möglich.
+// Invertierte Versionen (weiße Flagge) laut Lissi nur auf Rot oder dunklem Grund.
+const L = 'assets/logos/';
+export const LOGOS = [
+  { id: 'fraktion-standard-dunkelgruen', group: 'Fraktion BVV Treptow-Köpenick', label: 'Standard, Kasten Dunkelgrün', src: L + 'fraktion-standard-dunkelgruen.png' },
+  { id: 'fraktion-standard-dunkelrot', group: 'Fraktion BVV Treptow-Köpenick', label: 'Standard, Kasten Dunkelrot', src: L + 'fraktion-standard-dunkelrot.png' },
+  { id: 'fraktion-standard-weiss-dunkelgruen', group: 'Fraktion BVV Treptow-Köpenick', label: 'Standard, Kasten Weiß (Dunkelgrün)', src: L + 'fraktion-standard-weiss-dunkelgruen.png' },
+  { id: 'fraktion-standard-weiss-dunkelrot', group: 'Fraktion BVV Treptow-Köpenick', label: 'Standard, Kasten Weiß (Dunkelrot)', src: L + 'fraktion-standard-weiss-dunkelrot.png' },
+  { id: 'fraktion-standard-rot', group: 'Fraktion BVV Treptow-Köpenick', label: 'Standard, Zusatz rot (für helle Flächen)', src: L + 'fraktion-standard-rot.png' },
+  { id: 'fraktion-invertiert-dunkelgruen', group: 'Fraktion BVV Treptow-Köpenick', label: 'Invertiert, Kasten Dunkelgrün', src: L + 'fraktion-invertiert-dunkelgruen.png' },
+  { id: 'fraktion-invertiert-dunkelrot', group: 'Fraktion BVV Treptow-Köpenick', label: 'Invertiert, Kasten Dunkelrot', src: L + 'fraktion-invertiert-dunkelrot.png' },
+  { id: 'fraktion-invertiert-weiss', group: 'Fraktion BVV Treptow-Köpenick', label: 'Invertiert, Zusatz weiß (für Rot/dunkle Flächen)', src: L + 'fraktion-invertiert-weiss.png' },
+  { id: 'fraktion-schwarz', group: 'Fraktion BVV Treptow-Köpenick', label: 'Schwarz-Weiß (Sonderfall)', src: L + 'fraktion-schwarz.png' },
+  { id: 'eda-standard-dunkelrot', group: 'Eda Terkan (MdA)', label: 'Standard, Kasten Dunkelrot', src: L + 'eda-terkan-standard-dunkelrot.png' },
+  { id: 'eda-standard-weiss-dunkelrot', group: 'Eda Terkan (MdA)', label: 'Standard, Kasten Weiß (Dunkelrot)', src: L + 'eda-terkan-standard-weiss-dunkelrot.png' },
+  { id: 'eda-standard-rot', group: 'Eda Terkan (MdA)', label: 'Standard, Zusatz rot (für helle Flächen)', src: L + 'eda-terkan-standard-rot.png' },
+  { id: 'eda-invertiert-weiss', group: 'Eda Terkan (MdA)', label: 'Invertiert, Zusatz weiß (für Rot/dunkle Flächen)', src: L + 'eda-terkan-invertiert-weiss.png' },
+  { id: 'partei-standard', group: 'Partei Die Linke', label: 'Standard', src: L + 'partei-standard.svg' },
+  { id: 'partei-invertiert', group: 'Partei Die Linke', label: 'Invertiert (nur auf Rot)', src: L + 'partei-invertiert.svg' },
+];
+export const DEFAULT_LOGO = 'fraktion-standard-dunkelgruen';
+
 // Raster: 8 Spalten mit Außenrand
 export const MARGIN = 60;
 export const COLS = 8;
 export const COL_W = (W - 2 * MARGIN) / COLS;
 export const GRID_X = Array.from({ length: COLS + 1 }, (_, i) => MARGIN + i * COL_W);
-
-// Instagram-Story: oben (Profilzeile) und unten (Antwortfeld) wird überdeckt
-export const SAFE_TOP = 250;
-export const SAFE_BOTTOM = H - 280;
 
 // Kontrast nach WCAG 2.x
 function lum(hex) {

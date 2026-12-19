@@ -13,17 +13,23 @@ im Lissi-Design von Die Linke.
 
    Die 6 besten Bilder stehen vorne.
 3. **Gestalten:**
-   - Headline, Unterzeile und Infotext frei verschieben. Sie rasten am 8-Spalten-Raster und an der Mittelachse ein.
-   - Größe am Griff oder mit dem Regler ändern.
-   - Farben nur aus der Lissi-Palette und Schriften nur aus Work Sans und Inter wählen.
-   - Farbverläufe oben und unten in Schwarz oder Weiß, mit Stärke und Höhe.
-   - Das Logo hat 4 mögliche Positionen und eine einstellbare Größe.
-   - Warnungen erscheinen, wenn Text im Schutzraum des Logos liegt oder in den Bereich ragt, den Instagram überdeckt.
-4. **PNG herunterladen.**
+   - **Moment:** Bild für Bild vor- und zurückspringen (±1, ±10 oder per Regler ±3 s). Die Ampel für Schärfe, Augen und Mund wird für jedes Bild neu berechnet.
+   - **Format:** Story 9:16 oder Feed 4:5.
+   - **Texte:** Headline, Unterzeile und Infotext frei verschieben; sie rasten am 8-Spalten-Raster ein. Größe am Griff oder Regler ändern. Nur Lissi-Farben und Work Sans/Inter.
+   - **Störer:** runder Call-to-Action, verschiebbar und skalierbar, beschriftbar in allen CD-Schriften, optional leicht schräg.
+   - **Keil:** Hintergrundform, steigend oder fallend, verschiebbar, in Höhe und Farbe einstellbar.
+   - **Bild einfärben:** nach dem Lissi-Rezept, also entsättigt und mit einer Palettenfarbe multipliziert.
+   - **Farbverläufe:** oben und unten in Schwarz oder Weiß, mit Stärke und Höhe.
+   - **Logos:** 15 Varianten (Fraktion, Eda Terkan MdA, Partei), an- und ausschaltbar, frei verschiebbar, in der Größe einstellbar.
+   - **Vorlagen:** mitgeliefert sind „Lissi-Standard“, „Statement“ und „Termin“. Eigene Layouts lassen sich speichern; sie liegen im Browser. Als Datei exportieren und importieren, um sie im Team zu teilen.
+   - **Warnungen:** wenn Text im Schutzraum des Logos liegt, das Gesicht überdeckt oder in den Bereich ragt, den Instagram überdeckt.
+4. **Mehrere Storys:** Mit „+ Weitere Story“ übernimmt eine zweite (bis fünfte) Story die Gestaltung mit einem anderen Bild.
+5. **Herunterladen:** einzeln als PNG oder alle zusammen als ZIP.
 
 **Datenschutz:**
 - Wenn der Browser das Video selbst lesen kann, verlässt es den Rechner nicht.
-- iPhone-Videos (HEVC) kann Chrome oft nicht lesen. Dann schickt die App das Video an den eigenen Server. Der holt die Standbilder mit ffmpeg und löscht das Video sofort danach.
+- iPhone-Videos (HEVC) kann Chrome oft nicht lesen. Dann schickt die App das Video an den eigenen Server. Der wandelt es mit ffmpeg in ein leichtes MP4 um und löscht Original und Umwandlung sofort danach.
+- Die Umwandlung dauert etwa doppelt so lange wie das Video. In Safari am Mac und iPhone entfällt sie.
 
 ## Lokal starten
 
@@ -72,7 +78,9 @@ Der automatische Test spielt den ganzen Ablauf in Chromium durch:
 - Standbilder holen und bewerten.
 - Text verschieben, skalieren und einrasten lassen.
 - Nur CD-Farben und CD-Schriften zulassen.
-- Verläufe, Schutzraum-Warnung, Zurücksetzen und Download.
+- Bildgenaues Springen, Störer, Keil, Einfärben, Verläufe, Logos.
+- 4:5-Format, Vorlagen, mehrere Storys mit ZIP.
+- Warnungen, Zurücksetzen und Download.
 
 Er braucht Playwright:
 
@@ -97,12 +105,13 @@ Die erzeugten Storys liegen danach in `test/output/`.
 
 | Datei | Inhalt |
 | --- | --- |
-| `server.js` | Liefert die App aus, `/api/frames` holt Standbilder per ffmpeg |
-| `public/brand.js` | Lissi-Farben, Schriften, Raster, Kontrastregeln |
-| `public/frames.js` | Standbilder holen und bewerten (Schärfe, Licht, Augen, Mund) |
+| `server.js` | Liefert die App aus, `/api/proxy` wandelt Videos per ffmpeg in MP4 um |
+| `public/brand.js` | Lissi-Farben, Schriften, Formate, Logos, Raster, Kontrastregeln |
+| `public/frames.js` | Video öffnen, Standbilder holen und bewerten (Schärfe, Licht, Augen, Mund, Gesichtsposition) |
 | `public/render.js` | Zeichnet die Story; Vorschau und Export nutzen dieselbe Funktion |
-| `public/app.js` | Bedienung |
-| `public/assets/logo-fraktion.png` | Logo der Fraktion |
+| `public/app.js` | Bedienung, Vorlagen, mehrere Storys |
+| `public/zip.js` | ZIP-Datei für „Alle herunterladen“ |
+| `public/assets/logos/` | Logos (Fraktion, Eda Terkan, Partei) |
 
 Schriften: Work Sans und Inter (SIL Open Font License).
 Gesichtserkennung: MediaPipe Face Landmarker (Apache 2.0).

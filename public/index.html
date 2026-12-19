@@ -31,6 +31,10 @@
     <!-- Schritt 2 -->
     <section id="step-frames" class="step" hidden>
       <h2><span class="num">2</span> Standbild wählen</h2>
+      <p id="pick-mode" class="pick-mode" hidden>
+        <span id="pick-mode-text"></span>
+        <button id="pick-cancel" type="button" class="secondary small-btn">Abbrechen</button>
+      </p>
       <p class="hint">Die besten Bilder stehen vorne: scharf, gut belichtet, Augen offen, Mund zu.</p>
       <div id="top-frames" class="frames"></div>
       <button id="toggle-all" type="button" class="link">Alle Bilder zeigen</button>
@@ -40,26 +44,96 @@
     <!-- Schritt 3 -->
     <section id="step-editor" class="step" hidden>
       <h2><span class="num">3</span> Gestalten</h2>
+
+      <div class="editor-bar">
+        <div class="seg" id="formats" role="radiogroup" aria-label="Format">
+          <button type="button" data-format="story" role="radio">Story 9:16</button>
+          <button type="button" data-format="feed" role="radio">Feed 4:5</button>
+        </div>
+        <div class="pages" id="pages" aria-label="Storys"></div>
+      </div>
+
       <div class="editor">
         <div class="preview-wrap">
           <canvas id="preview" width="1080" height="1920"></canvas>
-          <p class="hint small">Text und Bild mit der Maus verschieben. Ecke unten rechts am Text ziehen = Größe ändern. Gestrichelt: Bereich, den Instagram überdeckt.</p>
+          <p class="hint small">Text, Störer, Keil und Logo mit der Maus verschieben; Ecke unten rechts ziehen = Größe ändern. Freie Fläche ziehen = Bildausschnitt verschieben.<span id="safe-hint"> Gestrichelt: Bereich, den Instagram überdeckt.</span></p>
           <ul id="warnings" class="warnings"></ul>
         </div>
 
         <div class="controls">
-          <fieldset>
-            <legend>Farbpaar (schnell)</legend>
+          <details open id="sec-moment">
+            <summary>Moment &amp; Bild</summary>
+            <div class="moment">
+              <div class="moment-buttons">
+                <button type="button" data-step="-10" title="10 Bilder zurück">«</button>
+                <button type="button" data-step="-1" title="1 Bild zurück">‹</button>
+                <output id="moment-out"></output>
+                <button type="button" data-step="1" title="1 Bild vor">›</button>
+                <button type="button" data-step="10" title="10 Bilder vor">»</button>
+              </div>
+              <input id="moment" type="range" step="1" aria-label="Moment im Video">
+              <div id="moment-badges" class="moment-badges"></div>
+            </div>
+            <label>Zoom <output id="zoom-out"></output>
+              <input id="zoom" type="range" min="100" max="250" step="1">
+            </label>
+            <label class="switch"><input id="tint-on" type="checkbox"> Bild einfärben (Lissi)</label>
+            <div class="row">
+              <label>Farbe <select id="tint-color"></select></label>
+              <label>Stärke <output id="tint-out"></output>
+                <input id="tint-strength" type="range" min="20" max="100" step="5">
+              </label>
+            </div>
+          </details>
+
+          <details open id="sec-texts">
+            <summary>Texte</summary>
+            <p class="label">Farbpaar (schnell)</p>
             <div id="pairs" class="pairs"></div>
-          </fieldset>
+            <div id="text-cards"></div>
+          </details>
 
-          <div id="text-cards"></div>
+          <details id="sec-stoerer">
+            <summary>Störer</summary>
+            <label class="switch"><input id="st-on" type="checkbox"> Störer zeigen</label>
+            <textarea id="st-text" rows="2" placeholder="z. B. Jetzt&#10;mitmachen!"></textarea>
+            <div class="row">
+              <label>Schrift <select id="st-font"></select></label>
+              <label>Größe <output id="st-r-out"></output>
+                <input id="st-r" type="range" min="90" max="360" step="1">
+              </label>
+            </div>
+            <div class="row">
+              <label>Kreisfarbe <select id="st-fill"></select></label>
+              <label>Textfarbe <select id="st-color"></select></label>
+            </div>
+            <label class="switch"><input id="st-tilt" type="checkbox"> leicht schräg (steigend)</label>
+            <p id="st-hint" class="contrast-hint" hidden></p>
+          </details>
 
-          <fieldset>
-            <legend>Farbverläufe</legend>
+          <details id="sec-keil">
+            <summary>Keil</summary>
+            <label class="switch"><input id="keil-on" type="checkbox"> Keil zeigen</label>
+            <div class="row">
+              <label>Farbe <select id="keil-color"></select></label>
+              <label>Richtung
+                <select id="keil-dir">
+                  <option value="up">steigend (Standard)</option>
+                  <option value="down">fallend</option>
+                </select>
+              </label>
+            </div>
+            <label>Höhe <output id="keil-h-out"></output>
+              <input id="keil-h" type="range" min="80" max="900" step="5">
+            </label>
+            <p class="hint small">Der Keil ist ein Hintergrundelement – er sollte das Gesicht nicht überdecken.</p>
+          </details>
+
+          <details id="sec-grad">
+            <summary>Farbverläufe</summary>
             <div class="grad" data-edge="top">
               <label class="switch"><input type="checkbox" data-k="on"> Verlauf oben</label>
-              <div class="row">
+              <div class="row three">
                 <label>Farbe
                   <select data-k="color"><option value="black">Schwarz</option><option value="white">Weiß</option></select>
                 </label>
@@ -73,7 +147,7 @@
             </div>
             <div class="grad" data-edge="bottom">
               <label class="switch"><input type="checkbox" data-k="on"> Verlauf unten</label>
-              <div class="row">
+              <div class="row three">
                 <label>Farbe
                   <select data-k="color"><option value="black">Schwarz</option><option value="white">Weiß</option></select>
                 </label>
@@ -85,37 +159,54 @@
                 </label>
               </div>
             </div>
-          </fieldset>
+          </details>
 
-          <fieldset>
-            <legend>Logo</legend>
+          <details id="sec-logo">
+            <summary>Logo</summary>
+            <label class="switch"><input id="logo-on" type="checkbox"> Logo zeigen</label>
+            <div id="logo-list" class="logo-list"></div>
+            <label>Größe <output id="logo-size-out"></output>
+              <input id="logo-size" type="range" min="20" max="60" step="1">
+            </label>
+            <p class="label">Schnell platzieren</p>
+            <div class="corner-buttons">
+              <button type="button" data-corner="top-left">↖ oben links</button>
+              <button type="button" data-corner="top-right">↗ oben rechts</button>
+              <button type="button" data-corner="bottom-left">↙ unten links</button>
+              <button type="button" data-corner="bottom-right">↘ unten rechts</button>
+            </div>
+          </details>
+
+          <details id="sec-templates">
+            <summary>Vorlagen</summary>
             <div class="row">
-              <label>Position
-                <select id="logo-pos">
-                  <option value="top-left">oben links</option>
-                  <option value="top-right">oben rechts</option>
-                  <option value="bottom-left">unten links</option>
-                  <option value="bottom-right">unten rechts</option>
-                </select>
+              <label>Vorlage <select id="tpl-select"></select></label>
+              <div class="btn-col">
+                <button id="tpl-apply" type="button" class="secondary">Anwenden</button>
+                <button id="tpl-delete" type="button" class="secondary">Löschen</button>
+              </div>
+            </div>
+            <p class="hint small">Eine Vorlage übernimmt Layout, Farben, Schriften, Störer, Keil, Logo und Beispieltexte – das Bild bleibt.</p>
+            <div class="row">
+              <label>Aktuelles Layout speichern als
+                <input id="tpl-name" type="text" placeholder="z. B. Statement">
               </label>
-              <label>Größe <output id="logo-size-out"></output>
-                <input id="logo-size" type="range" min="28" max="50" step="1">
+              <div class="btn-col"><button id="tpl-save" type="button" class="secondary">Speichern</button></div>
+            </div>
+            <div class="row">
+              <button id="tpl-export" type="button" class="secondary">Meine Vorlagen exportieren</button>
+              <label class="file-btn secondary">Vorlagen importieren
+                <input id="tpl-import" type="file" accept="application/json,.json" hidden>
               </label>
             </div>
-          </fieldset>
-
-          <fieldset>
-            <legend>Bildausschnitt</legend>
-            <label>Zoom <output id="zoom-out"></output>
-              <input id="zoom" type="range" min="100" max="250" step="1">
-            </label>
-            <p class="hint small">Bild im Vorschaufenster ziehen, um den Ausschnitt zu verschieben.</p>
-          </fieldset>
+            <p id="tpl-msg" class="hint small"></p>
+          </details>
 
           <div class="actions">
             <button id="reset" type="button" class="secondary">Auf Lissi-Standard zurücksetzen</button>
-            <button id="back" type="button" class="secondary">Anderes Bild wählen</button>
+            <button id="back" type="button" class="secondary">Anderes Bild für diese Story</button>
             <button id="download" type="button" class="primary">PNG herunterladen</button>
+            <button id="download-all" type="button" class="primary" hidden>Alle als ZIP</button>
           </div>
         </div>
       </div>
