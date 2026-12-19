@@ -1,0 +1,26 @@
+{
+  "name": "linke-linse",
+  "version": "0.1.0",
+  "description": "Story-Generator: aus Videostills Instagram-Storys im Lissi-Design",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/e2e.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nhvvhhjrcs-lang/Linke-Linse.git"
+  },
+  "bugs": {
+    "url": "https://github.com/nhvvhhjrcs-lang/Linke-Linse/issues"
+  },
+  "homepage": "https://github.com/nhvvhhjrcs-lang/Linke-Linse#readme",
+  "dependencies": {
+    "express": "^4.22.3",
+    "multer": "^2.5.0"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}

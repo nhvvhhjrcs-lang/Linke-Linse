@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Linke Linse – Story Generator</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Linke Linse <span>Story Generator</span></h1>
+    <p>Vom Video zur Instagram-Story im Lissi-Design</p>
+  </header>
+
+  <main>
+    <!-- Schritt 1 -->
+    <section id="step-video" class="step">
+      <h2><span class="num">1</span> Video wählen</h2>
+      <label id="dropzone" class="dropzone" for="video-input">
+        <input id="video-input" type="file" accept="video/mp4,video/quicktime,.mov,.mp4" hidden>
+        <strong>Video hierher ziehen</strong>
+        <span>oder klicken zum Auswählen (MP4 oder MOV, Hochformat 9:16)</span>
+      </label>
+      <div id="progress" class="progress" hidden>
+        <div class="progress-bar"><div id="progress-fill"></div></div>
+        <p id="progress-text"></p>
+      </div>
+      <p id="video-error" class="error" hidden></p>
+    </section>
+
+    <!-- Schritt 2 -->
+    <section id="step-frames" class="step" hidden>
+      <h2><span class="num">2</span> Standbild wählen</h2>
+      <p class="hint">Die besten Bilder stehen vorne: scharf, gut belichtet, Augen offen, Mund zu.</p>
+      <div id="top-frames" class="frames"></div>
+      <button id="toggle-all" type="button" class="link">Alle Bilder zeigen</button>
+      <div id="all-frames" class="frames small" hidden></div>
+    </section>
+
+    <!-- Schritt 3 -->
+    <section id="step-editor" class="step" hidden>
+      <h2><span class="num">3</span> Gestalten</h2>
+      <div class="editor">
+        <div class="preview-wrap">
+          <canvas id="preview" width="1080" height="1920"></canvas>
+          <p class="hint small">Text und Bild mit der Maus verschieben. Ecke unten rechts am Text ziehen = Größe ändern. Gestrichelt: Bereich, den Instagram überdeckt.</p>
+          <ul id="warnings" class="warnings"></ul>
+        </div>
+
+        <div class="controls">
+          <fieldset>
+            <legend>Farbpaar (schnell)</legend>
+            <div id="pairs" class="pairs"></div>
+          </fieldset>
+
+          <div id="text-cards"></div>
+
+          <fieldset>
+            <legend>Farbverläufe</legend>
+            <div class="grad" data-edge="top">
+              <label class="switch"><input type="checkbox" data-k="on"> Verlauf oben</label>
+              <div class="row">
+                <label>Farbe
+                  <select data-k="color"><option value="black">Schwarz</option><option value="white">Weiß</option></select>
+                </label>
+                <label>Stärke <output></output>
+                  <input type="range" data-k="strength" min="10" max="90" step="5">
+                </label>
+                <label>Höhe <output></output>
+                  <input type="range" data-k="height" min="10" max="60" step="1">
+                </label>
+              </div>
+            </div>
+            <div class="grad" data-edge="bottom">
+              <label class="switch"><input type="checkbox" data-k="on"> Verlauf unten</label>
+              <div class="row">
+                <label>Farbe
+                  <select data-k="color"><option value="black">Schwarz</option><option value="white">Weiß</option></select>
+                </label>
+                <label>Stärke <output></output>
+                  <input type="range" data-k="strength" min="10" max="90" step="5">
+                </label>
+                <label>Höhe <output></output>
+                  <input type="range" data-k="height" min="10" max="60" step="1">
+                </label>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Logo</legend>
+            <div class="row">
+              <label>Position
+                <select id="logo-pos">
+                  <option value="top-left">oben links</option>
+                  <option value="top-right">oben rechts</option>
+                  <option value="bottom-left">unten links</option>
+                  <option value="bottom-right">unten rechts</option>
+                </select>
+              </label>
+              <label>Größe <output id="logo-size-out"></output>
+                <input id="logo-size" type="range" min="28" max="50" step="1">
+              </label>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Bildausschnitt</legend>
+            <label>Zoom <output id="zoom-out"></output>
+              <input id="zoom" type="range" min="100" max="250" step="1">
+            </label>
+            <p class="hint small">Bild im Vorschaufenster ziehen, um den Ausschnitt zu verschieben.</p>
+          </fieldset>
+
+          <div class="actions">
+            <button id="reset" type="button" class="secondary">Auf Lissi-Standard zurücksetzen</button>
+            <button id="back" type="button" class="secondary">Anderes Bild wählen</button>
+            <button id="download" type="button" class="primary">PNG herunterladen</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <template id="text-card-tpl">
+    <fieldset class="text-card">
+      <legend></legend>
+      <textarea rows="2"></textarea>
+      <div class="row">
+        <label>Schrift
+          <select data-k="font"></select>
+        </label>
+        <label>Ausrichtung
+          <select data-k="align">
+            <option value="left">links</option>
+            <option value="center">mittig</option>
+            <option value="right">rechts</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <label>Textfarbe
+          <select data-k="color"></select>
+        </label>
+        <label>Balken
+          <select data-k="banner"></select>
+        </label>
+      </div>
+      <label>Größe <output></output>
+        <input type="range" data-k="size" min="24" max="260" step="1">
+      </label>
+      <p class="contrast-hint" hidden></p>
+    </fieldset>
+  </template>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
